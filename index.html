@@ -1,0 +1,470 @@
+﻿<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ChargeTrack Lite</title>
+<style>
+  :root{
+    --bg:#0b1220; --card:#111a2b; --line:#24314d;
+    --txt:#e9eefc; --mut:#a8b4d6;
+    --ok:#22c55e; --warn:#f59e0b; --bad:#ef4444; --blue:#3b82f6;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial;color:var(--txt);background:var(--bg);padding:14px}
+  .wrap{max-width:980px;margin:0 auto;display:grid;gap:12px}
+  header,.card{background:var(--card);border:1px solid var(--line);border-radius:14px}
+  header{padding:12px}
+  h1{margin:0;font-size:18px}
+  .sub{margin-top:6px;color:var(--mut);font-size:13px;line-height:1.35}
+  .toprow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-top:10px}
+  .kpis{display:flex;gap:10px;flex-wrap:wrap}
+  .kpi{border:1px solid var(--line);border-radius:12px;padding:10px 12px;min-width:160px;background:#0e1730}
+  .kpi .t{color:var(--mut);font-size:12px}
+  .kpi .v{font-weight:800;font-size:18px}
+  .clock{font-family:ui-monospace,Menlo,Consolas,monospace;color:var(--mut)}
+  .grid{display:grid;grid-template-columns:1.15fr .85fr;gap:12px}
+  @media (max-width:860px){.grid{grid-template-columns:1fr}}
+  .card .hd{padding:12px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+  .card .bd{padding:12px}
+  input,button{font:inherit}
+  input[type="text"],input[type="number"]{
+    width:100%;background:#0e1730;border:1px solid var(--line);color:var(--txt);
+    padding:10px 10px;border-radius:12px;outline:none
+  }
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .row .grow{flex:1;min-width:200px}
+  .btn{
+    border:1px solid var(--line);background:#0e1730;color:var(--txt);
+    padding:10px 12px;border-radius:12px;cursor:pointer;font-weight:700
+  }
+  .btn:active{transform:translateY(1px)}
+  .btn.blue{background:rgba(59,130,246,.18);border-color:rgba(59,130,246,.35)}
+  .btn.ok{background:rgba(34,197,94,.14);border-color:rgba(34,197,94,.30)}
+  .btn.bad{background:rgba(239,68,68,.14);border-color:rgba(239,68,68,.30)}
+  .hint{color:var(--mut);font-size:12px;line-height:1.35;margin-top:8px}
+  .list{display:grid;gap:10px}
+  .dev{border:1px solid var(--line);border-radius:14px;background:#0e1730;padding:10px;display:grid;gap:8px}
+  .devTop{display:flex;gap:10px;align-items:flex-start;justify-content:space-between}
+  .name{font-weight:900}
+  .meta{color:var(--mut);font-size:12px;line-height:1.35;font-family:ui-monospace,Menlo,Consolas,monospace}
+  .badge{font-weight:900;font-size:12px;padding:6px 10px;border-radius:999px;border:1px solid var(--line)}
+  .b-ok{color:var(--ok);border-color:rgba(34,197,94,.35);background:rgba(34,197,94,.10)}
+  .b-warn{color:var(--warn);border-color:rgba(245,158,11,.35);background:rgba(245,158,11,.10)}
+  .b-bad{color:var(--bad);border-color:rgba(239,68,68,.35);background:rgba(239,68,68,.10)}
+  details{border:1px dashed rgba(168,180,214,.25);border-radius:12px;padding:8px}
+  summary{cursor:pointer;font-weight:800}
+  .hist{margin-top:8px;display:grid;gap:6px}
+  .hist .it{display:flex;justify-content:space-between;gap:10px;
+    border:1px solid rgba(168,180,214,.18);border-radius:12px;padding:8px 10px;
+    font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;color:var(--mut)
+  }
+  .toast{
+    position:fixed;left:50%;bottom:16px;transform:translateX(-50%) translateY(20px);
+    opacity:0;pointer-events:none;background:#0e1730;border:1px solid var(--line);
+    color:var(--txt);padding:10px 12px;border-radius:999px;font-weight:800;
+    transition:.18s ease
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .empty{color:var(--mut);font-size:13px;padding:10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>ChargeTrack Lite 🔋</h1>
+    <div class="sub">Controle leve: adiciona celulares, registra carregamento, alerta vermelho após passar do limite. Tudo salvo localmente.</div>
+    <div class="toprow">
+      <div class="kpis">
+        <div class="kpi"><div class="t">Total</div><div class="v" id="kTotal">0</div><div class="t" id="kSaved">—</div></div>
+        <div class="kpi"><div class="t">Precisam carregar</div><div class="v" id="kNeed">0</div><div class="t">fora do limite</div></div>
+      </div>
+      <div class="clock" id="clock">--:--:--</div>
+    </div>
+  </header>
+
+  <div class="grid">
+    <section class="card">
+      <div class="hd">
+        <div><b>Adicionar</b></div>
+        <div class="row">
+          <button class="btn" id="btnExport">Exportar</button>
+        </div>
+      </div>
+      <div class="bd">
+        <div class="row">
+          <div class="grow">
+            <input id="inpName" type="text" placeholder="Nome/apelido do celular (ex: Xiaomi do pai)" autocomplete="off">
+          </div>
+          <button class="btn blue" id="btnAdd">Adicionar</button>
+        </div>
+
+        <div class="row" style="margin-top:10px">
+          <div class="grow">
+            <input id="inpLimit" type="number" min="1" max="30" value="2">
+          </div>
+          <button class="btn" id="btnLimit">Aplicar limite (dias)</button>
+        </div>
+
+        <div class="row" style="margin-top:10px">
+          <input id="inpImport" type="file" accept="application/json" hidden>
+          <button class="btn" id="btnImport">Importar</button>
+          <button class="btn bad" id="btnReset">Zerar tudo</button>
+        </div>
+
+        <div class="hint">Dica: vermelho = passou do limite. Amarelo = perto de estourar (>= 80%).</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="hd">
+        <div><b>Precisa carregar</b></div>
+        <span class="badge b-bad" id="needCount">0</span>
+      </div>
+      <div class="bd">
+        <div id="needList" class="list"></div>
+        <div id="needEmpty" class="empty">Nenhum alerta agora.</div>
+      </div>
+    </section>
+  </div>
+
+  <section class="card">
+    <div class="hd">
+      <div><b>Todos</b></div>
+      <button class="btn" id="btnSort">Ordenar</button>
+    </div>
+    <div class="bd">
+      <div id="allList" class="list"></div>
+      <div id="allEmpty" class="empty">Nenhum celular cadastrado.</div>
+    </div>
+  </section>
+</div>
+
+<div class="toast" id="toast">ok</div>
+
+<script>
+(() => {
+  const SK = "chargetrack_lite_devices_v1";
+  const SETK = "chargetrack_lite_settings_v1";
+
+  const $ = (id) => document.getElementById(id);
+
+  const el = {
+    kTotal: $("kTotal"), kNeed: $("kNeed"), kSaved: $("kSaved"),
+    clock: $("clock"),
+    inpName: $("inpName"), inpLimit: $("inpLimit"),
+    btnAdd: $("btnAdd"), btnLimit: $("btnLimit"),
+    btnExport: $("btnExport"), btnImport: $("btnImport"), inpImport: $("inpImport"),
+    btnReset: $("btnReset"), btnSort: $("btnSort"),
+    needList: $("needList"), needEmpty: $("needEmpty"), needCount: $("needCount"),
+    allList: $("allList"), allEmpty: $("allEmpty"),
+    toast: $("toast")
+  };
+
+  let devices = [];
+  let settings = { limitDays: 2, sortMode: "needsFirst" }; // needsFirst | recent | name
+
+  const now = () => Date.now();
+  const daysToMs = (d) => d * 24 * 60 * 60 * 1000;
+
+  function uid(){
+    return (Math.random().toString(16).slice(2) + "-" + Date.now().toString(16));
+  }
+
+  function fmtDT(ts){
+    if(!ts) return "—";
+    const d = new Date(ts);
+    const dd = String(d.getDate()).padStart(2,"0");
+    const mm = String(d.getMonth()+1).padStart(2,"0");
+    const yy = d.getFullYear();
+    const hh = String(d.getHours()).padStart(2,"0");
+    const mi = String(d.getMinutes()).padStart(2,"0");
+    return `${dd}/${mm}/${yy} ${hh}:${mi}`;
+  }
+
+  function humanAge(ms){
+    if(!isFinite(ms)) return "—";
+    const m = Math.floor(ms/60000);
+    const days = Math.floor(m/(60*24));
+    const hrs = Math.floor((m - days*60*24)/60);
+    const mins = m % 60;
+    if(days>0) return `${days}d ${hrs}h`;
+    if(hrs>0) return `${hrs}h ${mins}m`;
+    return `${mins}m`;
+  }
+
+  function toast(msg){
+    el.toast.textContent = msg;
+    el.toast.classList.add("show");
+    setTimeout(() => el.toast.classList.remove("show"), 1200);
+  }
+
+  function load(){
+    try{ devices = JSON.parse(localStorage.getItem(SK) || "[]"); }catch{ devices = []; }
+    try{ settings = Object.assign(settings, JSON.parse(localStorage.getItem(SETK) || "{}")); }catch{}
+    el.inpLimit.value = settings.limitDays || 2;
+    render();
+  }
+
+  function save(){
+    localStorage.setItem(SK, JSON.stringify(devices));
+    localStorage.setItem(SETK, JSON.stringify(settings));
+    el.kSaved.textContent = `salvo • ${new Date().toLocaleTimeString("pt-BR")}`;
+  }
+
+  function status(dev){
+    const limit = daysToMs(Number(settings.limitDays || 2));
+    if(!dev.lastChargeAt) return { lvl:"bad", label:"Sem registro", age: Infinity };
+    const age = now() - dev.lastChargeAt;
+    if(age > limit) return { lvl:"bad", label:"Atrasado", age };
+    if(age >= limit*0.80) return { lvl:"warn", label:"Quase", age };
+    return { lvl:"ok", label:"OK", age };
+  }
+
+  function sortList(list){
+    const mode = settings.sortMode || "needsFirst";
+    const arr = [...list];
+
+    if(mode === "name"){
+      arr.sort((a,b) => (a.name||"").localeCompare(b.name||"", "pt-BR"));
+      return arr;
+    }
+    if(mode === "recent"){
+      arr.sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
+      return arr;
+    }
+
+    // needsFirst
+    const rank = (lvl) => lvl==="bad"?0:(lvl==="warn"?1:2);
+    arr.sort((a,b) => {
+      const sa = status(a), sb = status(b);
+      const ra = rank(sa.lvl), rb = rank(sb.lvl);
+      if(ra !== rb) return ra - rb;
+      return sb.age - sa.age; // mais velho primeiro
+    });
+    return arr;
+  }
+
+  function addDevice(name){
+    const n = (name||"").trim();
+    if(!n) return toast("Digite um nome.");
+    if(devices.some(d => (d.name||"").toLowerCase() === n.toLowerCase())) return toast("Nome repetido.");
+    devices.push({ id: uid(), name:n, createdAt: now(), lastChargeAt: null, hist: [] });
+    save(); el.inpName.value=""; toast("Adicionado ✅"); render();
+  }
+
+  function markNow(id, ts){
+    const d = devices.find(x => x.id===id);
+    if(!d) return;
+    const t = ts ?? now();
+    d.lastChargeAt = t;
+    d.hist.unshift(t);
+    d.hist = d.hist.slice(0, 50);
+    save(); toast("Marcado 🔋"); render();
+  }
+
+  function rename(id){
+    const d = devices.find(x => x.id===id);
+    if(!d) return;
+    const n = prompt("Novo nome:", d.name);
+    if(n==null) return;
+    const nn = n.trim();
+    if(!nn) return toast("Nome vazio não.");
+    d.name = nn;
+    save(); toast("Renomeado ✏️"); render();
+  }
+
+  function del(id){
+    const d = devices.find(x => x.id===id);
+    if(!d) return;
+    if(!confirm(`Excluir "${d.name}"?`)) return;
+    devices = devices.filter(x => x.id!==id);
+    save(); toast("Excluído 🗑️"); render();
+  }
+
+  function clearHist(id){
+    const d = devices.find(x => x.id===id);
+    if(!d) return;
+    if(!confirm(`Limpar histórico de "${d.name}"?`)) return;
+    d.hist = [];
+    d.lastChargeAt = null;
+    save(); toast("Histórico limpo."); render();
+  }
+
+  function card(dev){
+    const st = status(dev);
+    const badgeClass = st.lvl==="ok" ? "badge b-ok" : st.lvl==="warn" ? "badge b-warn" : "badge b-bad";
+    const badgeText  = st.lvl==="ok" ? "OK" : st.lvl==="warn" ? "QUASE" : "ATRASADO";
+    const last = dev.lastChargeAt ? fmtDT(dev.lastChargeAt) : "—";
+    const age = dev.lastChargeAt ? humanAge(st.age) : "—";
+
+    const wrap = document.createElement("div");
+    wrap.className = "dev";
+
+    wrap.innerHTML = `
+      <div class="devTop">
+        <div style="min-width:0">
+          <div class="name"></div>
+          <div class="meta">Último: <b>${last}</b><br>Tempo: <b>${age}</b></div>
+        </div>
+        <span class="${badgeClass}">${badgeText}</span>
+      </div>
+      <div class="row">
+        <button class="btn ok" data-a="now">Carreguei agora</button>
+        <button class="btn" data-a="date">Definir data</button>
+        <button class="btn" data-a="ren">Renomear</button>
+        <button class="btn bad" data-a="del">Excluir</button>
+      </div>
+      <details>
+        <summary>Histórico (${dev.hist.length})</summary>
+        <div class="hist"></div>
+        <div class="row" style="margin-top:8px">
+          <button class="btn" data-a="clr">Limpar histórico</button>
+        </div>
+      </details>
+    `;
+
+    wrap.querySelector(".name").textContent = dev.name;
+
+    const histEl = wrap.querySelector(".hist");
+    if(dev.hist.length === 0){
+      const e = document.createElement("div");
+      e.className = "empty";
+      e.textContent = "Sem registros.";
+      histEl.appendChild(e);
+    }else{
+      dev.hist.slice(0, 12).forEach((ts, i) => {
+        const it = document.createElement("div");
+        it.className = "it";
+        it.innerHTML = `<span>${i+1}. ${fmtDT(ts)}</span><span>${fmtDT(ts).slice(0,10)}</span>`;
+        histEl.appendChild(it);
+      });
+    }
+
+    wrap.addEventListener("click", (ev) => {
+      const b = ev.target.closest("button[data-a]");
+      if(!b) return;
+      const a = b.getAttribute("data-a");
+      if(a==="now") markNow(dev.id);
+      if(a==="date"){
+        const def = new Date().toISOString().slice(0,10);
+        const picked = prompt("Data (YYYY-MM-DD):", def);
+        if(!picked) return;
+        const ts = Date.parse(picked + "T12:00:00");
+        if(Number.isNaN(ts)) return toast("Data inválida.");
+        markNow(dev.id, ts);
+      }
+      if(a==="ren") rename(dev.id);
+      if(a==="del") del(dev.id);
+      if(a==="clr") clearHist(dev.id);
+    });
+
+    return wrap;
+  }
+
+  function render(){
+    const sorted = sortList(devices);
+    const need = sorted.filter(d => status(d).lvl === "bad");
+
+    el.kTotal.textContent = devices.length;
+    el.kNeed.textContent = need.length;
+    el.needCount.textContent = need.length;
+
+    // need
+    el.needList.innerHTML = "";
+    if(need.length === 0){
+      el.needEmpty.style.display = "block";
+    }else{
+      el.needEmpty.style.display = "none";
+      need.forEach(d => el.needList.appendChild(card(d)));
+    }
+
+    // all
+    el.allList.innerHTML = "";
+    if(devices.length === 0){
+      el.allEmpty.style.display = "block";
+    }else{
+      el.allEmpty.style.display = "none";
+      sorted.forEach(d => el.allList.appendChild(card(d)));
+    }
+  }
+
+  // relógio
+  setInterval(() => {
+    const d = new Date();
+    const hh = String(d.getHours()).padStart(2,"0");
+    const mm = String(d.getMinutes()).padStart(2,"0");
+    const ss = String(d.getSeconds()).padStart(2,"0");
+    el.clock.textContent = `${hh}:${mm}:${ss}`;
+  }, 250);
+
+  // botões
+  el.btnAdd.addEventListener("click", () => addDevice(el.inpName.value));
+  el.inpName.addEventListener("keydown", (e) => { if(e.key==="Enter") addDevice(el.inpName.value); });
+
+  el.btnLimit.addEventListener("click", () => {
+    const v = parseInt(el.inpLimit.value, 10);
+    if(!Number.isFinite(v) || v < 1 || v > 30) return toast("Limite 1–30.");
+    settings.limitDays = v;
+    save(); toast("Limite aplicado."); render();
+  });
+
+  el.btnSort.addEventListener("click", () => {
+    const order = ["needsFirst","recent","name"];
+    const i = order.indexOf(settings.sortMode);
+    settings.sortMode = order[(i+1)%order.length];
+    save();
+    toast("Ordenação: " + (settings.sortMode==="needsFirst"?"urgência":settings.sortMode==="recent"?"recentes":"nome"));
+    render();
+  });
+
+  el.btnExport.addEventListener("click", () => {
+    if(devices.length === 0) return toast("Nada pra exportar.");
+    const blob = new Blob([JSON.stringify({devices, settings}, null, 2)], {type:"application/json"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `chargetrack-backup-${new Date().toISOString().slice(0,10)}.json`;
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    toast("Backup exportado.");
+  });
+
+  el.btnImport.addEventListener("click", () => el.inpImport.click());
+  el.inpImport.addEventListener("change", (e) => {
+    const f = e.target.files && e.target.files[0];
+    if(!f) return;
+    const r = new FileReader();
+    r.onload = () => {
+      try{
+        const data = JSON.parse(r.result);
+        if(Array.isArray(data.devices)) devices = data.devices;
+        if(data.settings) settings = Object.assign(settings, data.settings);
+        el.inpLimit.value = settings.limitDays || 2;
+        save(); toast("Importado ✅"); render();
+      }catch{
+        toast("Arquivo inválido.");
+      }
+    };
+    r.readAsText(f);
+    e.target.value = "";
+  });
+
+  el.btnReset.addEventListener("click", () => {
+    if(!confirm("Apagar tudo?")) return;
+    devices = [];
+    settings = { limitDays: 2, sortMode: "needsFirst" };
+    localStorage.removeItem(SK);
+    localStorage.removeItem(SETK);
+    el.inpLimit.value = 2;
+    toast("Zerado.");
+    render();
+  });
+
+  // atualização automática
+  setInterval(render, 60000);
+
+  load();
+})();
+</script>
+</body>
+</html>
